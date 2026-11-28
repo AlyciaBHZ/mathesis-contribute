@@ -1,0 +1,26 @@
+{
+  "schema": "mathesis.proof-targets.v1",
+  "environment": {
+    "lean_toolchain": "leanprover/lean4:v4.35.0",
+    "mathlib_revision": "56a005855ea17e0b0958f73ec801ae140b0a1679"
+  },
+  "targets": {
+    "request-97": {
+      "request": 97,
+      "title": "A proper factor of a proposed Pell-prime candidate",
+      "source_url": "https://github.com/mathesis-papers/a320043-square-values-refutation/blob/21752c11f028c2b5e224b10ee9406c9286b48fe9/books/a320043-square-values-refutation/en/statements.md#candidate-factor",
+      "state": "preparing",
+      "target_digest": "fe124d1908dc6085a38603dc8fb942f65f234627d55df61adcdf7af1989e4fe5",
+      "lean": "import Mathlib\n\ndef pellCandidate : ℕ → ℕ\n  | 0 => 1\n  | 1 => 2\n  | n + 2 => 4 * pellCandidate (n + 1) - pellCandidate n\n\ndef wishpool_target_prop : Prop :=\n  1310719 ∣ pellCandidate 65536 ∧\n  (1 : ℕ) < 1310719 ∧\n  1310719 < pellCandidate 65536 ∧\n  ¬ Nat.Prime (pellCandidate 65536)\n",
+      "review": {
+        "reviewer": "Mathesis",
+        "source_statement": "Let $r_0=1$, $r_1=2$, and $r_{j+2}=4r_{j+1}-r_j$. Prove $1310719\\mid r_{65536}$ and $1<1310719<r_{65536}$, and hence that $r_{65536}$ is composite.",
+        "definitions": "The index and sequence values are natural numbers. pellCandidate is the exact recurrence with initial values 1 and 2. Nat.Prime is the ordinary primality predicate; divisibility and inequalities are over the natural numbers.",
+        "hypotheses": "There are no additional hypotheses. The index 65536 and the candidate factor 1310719 are fixed. Natural-number subtraction in the recurrence agrees with integer subtraction: positivity and strict increase follow by induction; no positivity assumption is added to the target.",
+        "conclusion": "The proposed factor divides the sequence value, is greater than one, is strictly smaller than that value, and that value is not prime. All four clauses are required.",
+        "correspondence": "Compared with shared request #97 and Corollary 5 and its proof at the pinned source. The recurrence, indices, constants, proper-factor inequalities and compositeness match. The conclusion does not merely prove a residue of a separately defined doubling sequence: a proof must connect its certificate to the original recurrence.",
+        "scope": "Formalize the written proof of Corollary 5. This excludes one proposed Pell-prime candidate; it does not settle whether the sequence has infinitely many prime terms. Preserve the paper's attribution to Greathouse (2016) for the stronger prior exclusion and Andrews (2019) for the explicit factor, as well as Haobo Ma and Wenlin Zhang for the note."
+      }
+    }
+  }
+}

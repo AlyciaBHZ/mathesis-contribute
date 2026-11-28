@@ -1,0 +1,6 @@
+.lake/
+*.olean
+*.ilean
+*.setup.json
+*.log
+.DS_Store
