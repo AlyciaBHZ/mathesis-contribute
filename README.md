@@ -21,12 +21,14 @@ always takes its target from the trusted base revision. Never change the
 target, workflow, environment or axiom policy as part of a proof submission.
 The existing verifier supports declarative proofs, Mathlib tactics and
 self-contained helpers. Executable commands, new axioms and custom elaborators
-are outside this submission profile; see the [verifier contract](https://github.com/the-omega-institute/mathesis/blob/1ed0b421b621255ecefe4a15cf7e321c89e5f9b3/docs/contract/12-solving.md).
+are outside this submission profile; see the [verifier contract](https://github.com/the-omega-institute/mathesis/blob/6c31d4d35a4f91416b063f06e170145384551eb2/docs/contract/12-solving.md).
 
 Each PR checks one target independently. It does not rebuild every paper or
 proof. Foundation artifacts come only from the pinned trusted environment;
 submitted compiled files and build scripts are never used. No CMA or paid
 model is needed to submit or check a proof.
+The checker compares the exact statement and its definitions, then replays the
+proof with the Lean kernel and NanoDa. Compilation alone does not complete it.
 
 ## What your contribution receives
 
@@ -37,6 +39,8 @@ The original author and proof link remain visible when a maintainer ports the
 proof to the shared library. The shared request is completed after library
 admission, and Mathesis synchronizes eligible leaderboard contributions.
 Platform agents and internal self-work keep attribution without ranking.
+After merge, the original receipt and kernel report are retained in a permanent
+proof release, with the exact source and workflow execution that produced them.
 
 For integration, the shared-library PR must reference the canonical request and:
 

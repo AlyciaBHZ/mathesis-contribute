@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: the-omega-institute/mathesis
-          ref: 1ed0b421b621255ecefe4a15cf7e321c89e5f9b3
+          ref: 6c31d4d35a4f91416b063f06e170145384551eb2
           path: checker
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1961bfc0c4a8bf07e0a0c98e1e2459c642ea70a0
@@ -51,8 +51,10 @@ jobs:
           set -euo pipefail
           git -C contribution fetch --no-tags --depth=1 origin "refs/pull/$PR_NUMBER/head"
           test "$(git -C contribution rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+          checker_revision=$(git -C checker rev-parse HEAD)
+          test "$checker_revision" = 6c31d4d35a4f91416b063f06e170145384551eb2
           checker/sdk/proof-harness/target/release/mathesis-proof-harness plan \
-            contribution "$GITHUB_EVENT_PATH" 1ed0b421b621255ecefe4a15cf7e321c89e5f9b3 "$RUNNER_TEMP/plan.json"
+            contribution "$GITHUB_EVENT_PATH" "$checker_revision" "$RUNNER_TEMP/plan.json"
           echo "maintenance=$(jq -r .maintenance "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
       - name: Confirm the shared request remains open
         if: github.event_name == 'pull_request_target' && steps.plan.outputs.maintenance == 'false'
@@ -67,10 +69,9 @@ jobs:
         id: environment
         run: |
           set -euo pipefail
-          key=$(cat contribution/environment/lean-toolchain contribution/environment/lakefile.toml \
-            contribution/environment/lake-manifest.json checker/sdk/proof-harness/templates/Dockerfile \
-            checker/sdk/proof-harness/Cargo.lock | sha256sum | cut -d' ' -f1)
-          echo "key=proof-linux-amd64-1ed0b421b621255ecefe4a15cf7e321c89e5f9b3-$key" >> "$GITHUB_OUTPUT"
+          key=$(sha256sum contribution/environment/lean-toolchain contribution/environment/lakefile.toml \
+            contribution/environment/lake-manifest.json checker/sdk/proof-harness/templates/Dockerfile | sha256sum | cut -d' ' -f1)
+          echo "key=proof-foundation-linux-amd64-$key" >> "$GITHUB_OUTPUT"
       - name: Restore only an exact trusted foundation cache
         id: cache
         uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
@@ -86,7 +87,6 @@ jobs:
           set -euo pipefail
           mkdir "$RUNNER_TEMP/proof-image"
           cp -R contribution/environment "$RUNNER_TEMP/proof-image/environment"
-          cp checker/sdk/proof-harness/target/release/mathesis-proof-harness "$RUNNER_TEMP/proof-image/"
           docker build -f checker/sdk/proof-harness/templates/Dockerfile \
             -t mathesis-proof-environment "$RUNNER_TEMP/proof-image"
       - name: Save trusted foundations only from the protected main branch
@@ -97,6 +97,18 @@ jobs:
         with:
           path: ${{ runner.temp }}/proof-environment.tar
           key: ${{ steps.environment.outputs.key }}
+      - name: Configure the disposable runner for Comparator namespaces
+        run: bash checker/sdk/proof-harness/templates/configure-sandbox.sh
+      - name: Exercise real proof acceptance and rejection in the sandbox
+        if: github.event_name != 'pull_request_target'
+        run: |
+          mkdir "$RUNNER_TEMP/smoke-output"
+          chmod 0777 "$RUNNER_TEMP/smoke-output"
+          docker run --rm --network=none --read-only --cap-drop=ALL \
+            --security-opt=no-new-privileges --security-opt=seccomp=unconfined --security-opt "apparmor=$MATHESIS_APPARMOR_PROFILE" --pids-limit=128 --memory=5g --cpus=2 \
+            --mount "type=bind,source=$RUNNER_TEMP/smoke-output,target=/scratch" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/checker/sdk/proof-harness/target/release/mathesis-proof-harness,target=/usr/local/bin/mathesis-proof-harness,readonly" \
+            --env TMPDIR=/scratch mathesis-proof-environment self-test /opt/lean-workspace
       - name: Check the exact proof in the offline sandbox
         if: github.event_name == 'pull_request_target' && steps.plan.outputs.maintenance == 'false'
         run: |
@@ -104,9 +116,10 @@ jobs:
           mkdir "$RUNNER_TEMP/proof-output"
           chmod 0777 "$RUNNER_TEMP/proof-output"
           docker run --rm --network=none --read-only --cap-drop=ALL \
-            --security-opt=no-new-privileges --pids-limit=128 --memory=5g --cpus=2 \
+            --security-opt=no-new-privileges --security-opt=seccomp=unconfined --security-opt "apparmor=$MATHESIS_APPARMOR_PROFILE" --pids-limit=128 --memory=5g --cpus=2 \
             --mount "type=bind,source=$RUNNER_TEMP/plan.json,target=/input/plan.json,readonly" \
             --mount "type=bind,source=$RUNNER_TEMP/proof-output,target=/scratch" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/checker/sdk/proof-harness/target/release/mathesis-proof-harness,target=/usr/local/bin/mathesis-proof-harness,readonly" \
             --env TMPDIR=/scratch mathesis-proof-environment \
             verify /input/plan.json /opt/lean-workspace /scratch/receipt.json
           checker/sdk/proof-harness/target/release/mathesis-proof-harness aggregate \
@@ -122,9 +135,10 @@ jobs:
           mkdir "$RUNNER_TEMP/proof-output"
           chmod 0777 "$RUNNER_TEMP/proof-output"
           docker run --rm --network=none --read-only --cap-drop=ALL \
-            --security-opt=no-new-privileges --pids-limit=128 --memory=5g --cpus=2 \
+            --security-opt=no-new-privileges --security-opt=seccomp=unconfined --security-opt "apparmor=$MATHESIS_APPARMOR_PROFILE" --pids-limit=128 --memory=5g --cpus=2 \
             --mount "type=bind,source=$RUNNER_TEMP/target-statements,target=/input,readonly" \
             --mount "type=bind,source=$RUNNER_TEMP/proof-output,target=/scratch" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/checker/sdk/proof-harness/target/release/mathesis-proof-harness,target=/usr/local/bin/mathesis-proof-harness,readonly" \
             --env TMPDIR=/scratch mathesis-proof-environment \
             elaborate /input /opt/lean-workspace
       - name: Preserve actual inputs and receipts
@@ -135,10 +149,11 @@ jobs:
           path: |
             ${{ runner.temp }}/plan.json
             ${{ runner.temp }}/proof-output/receipt.json
+            ${{ runner.temp }}/proof-output/kernel.log
           if-no-files-found: ignore
           retention-days: 90
       - name: Clean disposable sources and build scratch
         if: always()
         run: |
           docker image rm -f mathesis-proof-environment || true
-          rm -rf "$RUNNER_TEMP/proof-image" "$RUNNER_TEMP/proof-output" "$RUNNER_TEMP/target-statements" "$RUNNER_TEMP/proof-environment.tar"
+          rm -rf "$RUNNER_TEMP/proof-image" "$RUNNER_TEMP/proof-output" "$RUNNER_TEMP/smoke-output" "$RUNNER_TEMP/target-statements" "$RUNNER_TEMP/proof-environment.tar"

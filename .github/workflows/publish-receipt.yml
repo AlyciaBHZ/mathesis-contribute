@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: the-omega-institute/mathesis
-          ref: 1ed0b421b621255ecefe4a15cf7e321c89e5f9b3
+          ref: 6c31d4d35a4f91416b063f06e170145384551eb2
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1961bfc0c4a8bf07e0a0c98e1e2459c642ea70a0
         with:
