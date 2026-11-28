@@ -1,4 +1,4 @@
-import Mathlib
+import Mathlib.Data.Nat.Prime.Basic
 
 def pellCandidate : ℕ → ℕ
   | 0 => 1
